@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const products = await prisma.product.findMany({
     where: {
       ...(search
-        ? { name: { contains: search } }
+        ? { name: { contains: search, mode: "insensitive" } }
         : {}),
       ...(category ? { category } : {}),
       ...(onlyActive === "true" ? { active: true } : {}),

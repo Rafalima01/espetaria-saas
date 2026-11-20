@@ -1,14 +1,24 @@
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3"
+import { PrismaPg } from "@prisma/adapter-pg"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
-const adapter = new PrismaBetterSqlite3({
-  url: process.env.DATABASE_URL ?? "file:./dev.db",
-})
+function createClient() {
+  const connectionString = process.env.DATABASE_URL
+  if (!connectionString) {
+    throw new Error("DATABASE_URL não está definida. Veja .env.example.")
+  }
+  const adapter = new PrismaPg({
+    connectionString,
+    // Em ambiente serverless (Vercel) cada instância abre poucas conexões; o
+    // pooler do banco (Neon) junta todas elas.
+    max: Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 3 : 10),
+  })
+  return new PrismaClient({ adapter })
+}
 
-export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter })
+export const prisma = globalForPrisma.prisma ?? createClient()
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma

@@ -1,13 +1,18 @@
 import "dotenv/config"
 import bcrypt from "bcryptjs"
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3"
+import { PrismaPg } from "@prisma/adapter-pg"
 import { PrismaClient } from "../lib/generated/prisma/client"
 import { ensureFixedCostEntries } from "../lib/financeiro/ensureFixedCostEntries"
 import { recomputeEntryStatus } from "../lib/fiado/recomputeEntryStatus"
 
-const adapter = new PrismaBetterSqlite3({
-  url: process.env.DATABASE_URL ?? "file:./dev.db",
-})
+const connectionString = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL
+if (!connectionString) throw new Error("DATABASE_URL não está definida.")
+// O seed APAGA todos os dados antes de recriar a demonstração. Nunca contra um banco
+// de verdade: só roda em banco local, ou com ALLOW_SEED=1 se for de propósito.
+if (!/(localhost|127\.0\.0\.1)/.test(connectionString) && process.env.ALLOW_SEED !== "1") {
+  throw new Error("Recusado: o seed apaga tudo e DATABASE_URL não é um banco local. Use ALLOW_SEED=1 só se for intencional.")
+}
+const adapter = new PrismaPg({ connectionString })
 const prisma = new PrismaClient({ adapter })
 
 const SEED_USERS = [

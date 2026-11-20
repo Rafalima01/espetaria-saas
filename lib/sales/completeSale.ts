@@ -153,6 +153,10 @@ export async function completeSale(input: CreateSaleInput, userId: string) {
         where: { id: productId },
         data: { stock: { decrement: quantity } },
       })
+      // Outra venda pode ter levado o estoque entre a conferência e a baixa: desfaz tudo.
+      // Só vale para itens vendidos direto; ingredientes e copos de receita seguem
+      // podendo ficar negativos, como antes (gelo e copo nem sempre são contados).
+      if (movementType === "SALE" && updated.stock < 0) throw new InsufficientStockError(updated.name)
       await tx.stockMovement.create({
         data: {
           productId,
@@ -184,7 +188,8 @@ export async function completeSale(input: CreateSaleInput, userId: string) {
       if (doseRow.mode === "FULL_BOTTLE") {
         const product = await tx.product.findUniqueOrThrow({ where: { id: doseRow.productId } })
         if (product.stock < 1) throw new InsufficientBottleStockError(product.name)
-        await tx.product.update({ where: { id: doseRow.productId }, data: { stock: { decrement: 1 } } })
+        const reservedUnit = await tx.product.update({ where: { id: doseRow.productId }, data: { stock: { decrement: 1 } } })
+        if (reservedUnit.stock < 0) throw new InsufficientBottleStockError(reservedUnit.name)
         await tx.bottleMovement.create({
           data: {
             productId: doseRow.productId,

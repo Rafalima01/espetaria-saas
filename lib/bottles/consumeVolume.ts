@@ -25,9 +25,10 @@ type ConsumeParams = {
  * leftovers across multiple partially-open instances — a documented limitation,
  * not a bug. Returns the id of the BottleInstance that served the request.
  *
- * Not locked explicitly: SQLite (via the better-sqlite3 driver adapter) serializes
- * writes per transaction, so concurrent dose sales draining the same instance
- * can't race in practice.
+ * Concurrency (Postgres): two sales can run at the same time, so the ml and the
+ * sealed-unit count are claimed with conditional atomic updates (the WHERE is
+ * re-checked after any competing transaction commits). A sale that loses the race
+ * for an open bottle simply opens a new sealed unit instead of double-spending ml.
  */
 export async function consumeBottleVolume(
   tx: Prisma.TransactionClient,
@@ -44,31 +45,41 @@ export async function consumeBottleVolume(
   })
 
   if (instance) {
-    const remainingMl = instance.remainingMl - volumeMl
-    await tx.bottleInstance.update({
-      where: { id: instance.id },
-      data: {
-        remainingMl,
-        status: remainingMl === 0 ? "EMPTY" : "OPEN",
-        closedAt: remainingMl === 0 ? new Date() : undefined,
-      },
+    // Só desconta se ainda houver ml suficiente na hora da gravação.
+    const claimed = await tx.bottleInstance.updateMany({
+      where: { id: instance.id, status: "OPEN", remainingMl: { gte: volumeMl } },
+      data: { remainingMl: { decrement: volumeMl } },
     })
-    await tx.bottleMovement.create({
-      data: {
-        productId,
-        bottleInstanceId: instance.id,
-        type: movementType,
-        volumeMl,
-        userId,
-        saleId,
-      },
-    })
-    return instance.id
+
+    if (claimed.count === 1) {
+      const after = await tx.bottleInstance.findUniqueOrThrow({ where: { id: instance.id } })
+      if (after.remainingMl === 0) {
+        await tx.bottleInstance.update({
+          where: { id: instance.id },
+          data: { status: "EMPTY", closedAt: new Date() },
+        })
+      }
+      await tx.bottleMovement.create({
+        data: {
+          productId,
+          bottleInstanceId: instance.id,
+          type: movementType,
+          volumeMl,
+          userId,
+          saleId,
+        },
+      })
+      return instance.id
+    }
+    // Outra venda esvaziou essa garrafa primeiro: abre uma unidade selada nova.
   }
 
-  if (product.stock < 1) throw new InsufficientBottleStockError(product.name)
-
-  await tx.product.update({ where: { id: productId }, data: { stock: { decrement: 1 } } })
+  // Reserva uma unidade selada só se ainda houver estoque na hora da gravação.
+  const reserved = await tx.product.updateMany({
+    where: { id: productId, stock: { gte: 1 } },
+    data: { stock: { decrement: 1 } },
+  })
+  if (reserved.count === 0) throw new InsufficientBottleStockError(product.name)
 
   const remainingMl = product.volumeMl - volumeMl
   const newInstance = await tx.bottleInstance.create({

@@ -356,7 +356,7 @@ export function ProductForm({ product }: { product?: Product }) {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Foto</CardTitle>
-            <CardDescription>JPEG, PNG ou WEBP, até 5 MB</CardDescription>
+            <CardDescription>JPEG, PNG ou WEBP, até 4 MB</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <label

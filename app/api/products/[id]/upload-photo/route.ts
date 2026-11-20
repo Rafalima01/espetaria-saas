@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto"
 import { mkdir, writeFile } from "fs/promises"
 import path from "path"
+import { put } from "@vercel/blob"
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
@@ -11,7 +12,8 @@ const ALLOWED_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/webp": "webp",
 }
-const MAX_SIZE_BYTES = 5 * 1024 * 1024
+// A Vercel limita o corpo da requisição a 4,5 MB, então o teto aqui é 4 MB.
+const MAX_SIZE_BYTES = 4 * 1024 * 1024
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -52,7 +54,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       )
     }
     if (file.size > MAX_SIZE_BYTES) {
-      return NextResponse.json({ error: "Arquivo muito grande (máx. 5MB)" }, { status: 400 })
+      return NextResponse.json({ error: "Arquivo muito grande (máx. 4MB)" }, { status: 400 })
     }
 
     const buffer = Buffer.from(await file.arrayBuffer())
@@ -63,13 +65,30 @@ export async function POST(req: NextRequest, { params }: Params) {
       )
     }
 
-    const uploadsDir = path.join(process.cwd(), "public", "uploads")
-    await mkdir(uploadsDir, { recursive: true })
-
     const filename = `${randomUUID()}.${ext}`
-    await writeFile(path.join(uploadsDir, filename), buffer)
+    let photoUrl: string
 
-    const photoUrl = `/uploads/${filename}`
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      // Produção (Vercel): o disco do servidor é temporário, então a foto vai
+      // para o armazenamento de arquivos (Vercel Blob).
+      const blob = await put(`products/${filename}`, buffer, {
+        access: "public",
+        contentType: file.type,
+      })
+      photoUrl = blob.url
+    } else if (process.env.VERCEL) {
+      return NextResponse.json(
+        { error: "Armazenamento de fotos não configurado (BLOB_READ_WRITE_TOKEN)." },
+        { status: 500 }
+      )
+    } else {
+      // Desenvolvimento local: grava em public/uploads.
+      const uploadsDir = path.join(process.cwd(), "public", "uploads")
+      await mkdir(uploadsDir, { recursive: true })
+      await writeFile(path.join(uploadsDir, filename), buffer)
+      photoUrl = `/uploads/${filename}`
+    }
+
     const product = await prisma.product.update({
       where: { id },
       data: { photoUrl },

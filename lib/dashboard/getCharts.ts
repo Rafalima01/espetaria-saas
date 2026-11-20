@@ -4,10 +4,12 @@ import { PAYMENT_METHOD_LABELS } from "@/lib/constants"
 
 export async function getSalesByHour() {
   const { start, end } = getTodayRange()
+  // createdAt é gravado em UTC; a hora do gráfico é a de São Paulo.
   const rows = await prisma.$queryRaw<{ hour: string; total: number }[]>`
-    SELECT strftime('%H', createdAt, '-3 hours') as hour, SUM(total) as total
-    FROM Sale
-    WHERE status = 'COMPLETED' AND createdAt >= ${start.toISOString()} AND createdAt < ${end.toISOString()}
+    SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo', 'HH24') AS hour,
+           SUM("total")::double precision AS total
+    FROM "Sale"
+    WHERE "status" = 'COMPLETED' AND "createdAt" >= ${start} AND "createdAt" < ${end}
     GROUP BY hour
     ORDER BY hour
   `
@@ -21,9 +23,10 @@ export async function getSalesByHour() {
 export async function getSalesByDay(days = 14) {
   const { start, end } = getLastNDaysRange(days)
   const rows = await prisma.$queryRaw<{ day: string; total: number }[]>`
-    SELECT strftime('%Y-%m-%d', createdAt, '-3 hours') as day, SUM(total) as total
-    FROM Sale
-    WHERE status = 'COMPLETED' AND createdAt >= ${start.toISOString()} AND createdAt < ${end.toISOString()}
+    SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS day,
+           SUM("total")::double precision AS total
+    FROM "Sale"
+    WHERE "status" = 'COMPLETED' AND "createdAt" >= ${start} AND "createdAt" < ${end}
     GROUP BY day
     ORDER BY day
   `
