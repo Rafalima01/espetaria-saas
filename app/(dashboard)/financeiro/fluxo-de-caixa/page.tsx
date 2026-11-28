@@ -25,7 +25,7 @@ export default async function FluxoDeCaixaPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Financeiro" description="Custos fixos, fluxo de caixa e relatórios" />
+      <PageHeader title="Financeiro" description="Custos fixos, compras, fluxo de caixa e relatórios" />
 
       <FinanceiroNav />
 

@@ -10,19 +10,29 @@ import { cn } from "@/lib/utils"
 
 export default async function ReceitasPage() {
   const recipes = await prisma.recipe.findMany({
-    include: { ingredients: { include: { product: { select: { name: true, productType: true } } } }, cupProduct: true },
+    include: { ingredients: { include: { product: true } }, cupProduct: true },
     orderBy: { name: "asc" },
   })
+
+  // Mesmo cálculo usado na venda (lib/recipes/computeRecipeSaleItem.ts).
+  const costOf = (recipe: (typeof recipes)[number]) =>
+    recipe.ingredients.reduce((sum, ing) => {
+      const p = ing.product
+      if (p.productType === "FRACTIONAL" && p.volumeMl && ing.volumeMl) {
+        return sum + Math.round((p.purchasePrice / p.volumeMl) * ing.volumeMl)
+      }
+      return sum + p.purchasePrice * ing.quantity
+    }, recipe.cupProduct?.purchasePrice ?? 0)
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Receitas"
-        description={`${recipes.length} receita(s) cadastrada(s). Vender uma receita baixa os ingredientes e o copo do estoque.`}
+        title="Ficha técnica"
+        description={`${recipes.length} item(ns). Cada venda baixa os ingredientes e o copo do estoque.`}
         actions={
           <Button className="h-10 rounded-xl px-4" render={<Link href="/receitas/novo" />} nativeButton={false}>
             <Plus className="size-4" />
-            Nova receita
+            Nova ficha técnica
           </Button>
         }
       />
@@ -62,16 +72,28 @@ export default async function ReceitasPage() {
                       className="rounded-full bg-secondary px-2.5 py-1 text-xs text-secondary-foreground"
                     >
                       {ing.product.name}
-                      {ing.product.productType === "FRACTIONAL" && ing.volumeMl ? ` · ${ing.volumeMl}ml` : ""}
+                      {ing.product.productType === "FRACTIONAL" && ing.volumeMl
+                        ? ` · ${ing.volumeMl}ml`
+                        : ing.quantity > 1
+                          ? ` · ${ing.quantity} un.`
+                          : ""}
                     </span>
                   ))
                 )}
               </div>
 
               <div className="mt-auto flex items-end justify-between">
-                <span className="text-2xl font-semibold tracking-tight text-primary tabular-nums">
-                  {centsToBRL(recipe.salePrice)}
-                </span>
+                <div className="flex flex-col">
+                  <span className="text-2xl font-semibold tracking-tight text-primary tabular-nums">
+                    {centsToBRL(recipe.salePrice)}
+                  </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    Custo {centsToBRL(costOf(recipe))}
+                    {recipe.salePrice > 0
+                      ? ` · margem ${Math.round(((recipe.salePrice - costOf(recipe)) / recipe.salePrice) * 100)}%`
+                      : ""}
+                  </span>
+                </div>
                 <Button
                   variant="ghost"
                   size="sm"

@@ -47,6 +47,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
             create: data.ingredients.map((i) => ({
               productId: i.productId,
               volumeMl: i.volumeMl,
+              quantity: i.quantity,
             })),
           },
         },

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { restockSchema } from "@/lib/validations/stock-movement"
 import { getStockStatus } from "@/lib/stock/getStockStatus"
 import { requireRole, forbiddenResponse, ForbiddenError } from "@/lib/auth-guards"
-import { parseSaoPauloDateInput } from "@/lib/dates"
+import { parseSaoPauloDateInput, toSaoPauloDayKey } from "@/lib/dates"
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,8 +16,10 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
     }
-    const { productId, quantity, date, note } = parsed.data
-    const createdAt = date ? parseSaoPauloDateInput(date) : new Date()
+    const { productId, quantity, unitCost, date, note } = parsed.data
+    // Entrada de hoje guarda a hora real, para ficar em ordem no histórico.
+    const createdAt =
+      date && date !== toSaoPauloDayKey(new Date()) ? parseSaoPauloDateInput(date) : new Date()
 
     const result = await prisma.$transaction(async (tx) => {
       const product = await tx.product.findUnique({ where: { id: productId } })
@@ -25,7 +27,7 @@ export async function POST(req: NextRequest) {
 
       const updated = await tx.product.update({
         where: { id: productId },
-        data: { stock: { increment: quantity } },
+        data: { stock: { increment: quantity }, ...(unitCost ? { purchasePrice: unitCost } : {}) },
       })
 
       const movement = await tx.stockMovement.create({

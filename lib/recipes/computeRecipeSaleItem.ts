@@ -10,6 +10,7 @@ export type RecipeIngredientConsumption = {
   productId: string
   productType: "SIMPLE" | "FRACTIONAL"
   volumeMl: number | null // only meaningful for FRACTIONAL products
+  quantity: number // units consumed for SIMPLE products
 }
 
 export type RecipePricing = {
@@ -36,7 +37,7 @@ export async function getRecipePricing(
     if (product.productType === "FRACTIONAL" && product.volumeMl && ing.volumeMl) {
       return sum + Math.round((product.purchasePrice / product.volumeMl) * ing.volumeMl)
     }
-    return sum + product.purchasePrice // SIMPLE ingredient: consumes 1 whole unit
+    return sum + product.purchasePrice * ing.quantity // SIMPLE ingredient: whole units
   }, 0)
   if (recipe.cupProduct) costPriceSnapshot += recipe.cupProduct.purchasePrice
 
@@ -49,6 +50,7 @@ export async function getRecipePricing(
       productId: ing.productId,
       productType: ing.product.productType,
       volumeMl: ing.product.productType === "FRACTIONAL" ? ing.volumeMl : null,
+      quantity: ing.quantity,
     })),
   }
 }

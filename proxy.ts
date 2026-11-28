@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { auth } from "@/auth"
 
-const PUBLIC_ROUTES = [/^\/login/, /^\/forgot-password/, /^\/reset-password/, /^\/setup/]
+const PUBLIC_ROUTES = [/^\/login/, /^\/forgot-password/, /^\/reset-password/, /^\/setup/, /^\/cardapio(\/|$)/]
 
 const roleRules: [pattern: RegExp, roles: string[]][] = [
   [/^\/produtos/, ["ADMIN", "MANAGER"]],
@@ -9,6 +9,8 @@ const roleRules: [pattern: RegExp, roles: string[]][] = [
   [/^\/dashboard/, ["ADMIN", "MANAGER"]],
   [/^\/vendas/, ["ADMIN", "MANAGER", "CASHIER"]],
   [/^\/pdv/, ["ADMIN", "MANAGER", "CASHIER", "WAITER"]],
+  [/^\/cardapio-digital/, ["ADMIN", "MANAGER"]],
+  [/^\/mesas/,["ADMIN", "MANAGER", "CASHIER", "WAITER"]],
   [/^\/receitas/, ["ADMIN", "MANAGER"]],
   [/^\/doses/, ["ADMIN", "MANAGER"]],
   [/^\/fiado/, ["ADMIN", "MANAGER", "CASHIER"]],

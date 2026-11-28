@@ -23,11 +23,19 @@ import type { Product } from "@/lib/generated/prisma/client"
 // intentionally left out of this generic movement form.
 const MOVEMENT_TYPES = ["OUT", "LOSS", "BREAKAGE", "ADJUSTMENT"] as const
 
-export function StockMovementForm({ products }: { products: Product[] }) {
+export function StockMovementForm({
+  products,
+  initialProductId = "",
+  initialType = "LOSS",
+}: {
+  products: Product[]
+  initialProductId?: string
+  initialType?: string
+}) {
   const router = useRouter()
   const [submitting, setSubmitting] = useState(false)
-  const [productId, setProductId] = useState<string>("")
-  const [type, setType] = useState<string>("LOSS")
+  const [productId, setProductId] = useState<string>(initialProductId)
+  const [type, setType] = useState<string>(initialType)
 
   const selectedProduct = products.find((p) => p.id === productId)
   const isAdjustment = type === "ADJUSTMENT"

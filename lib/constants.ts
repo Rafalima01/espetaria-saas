@@ -40,6 +40,7 @@ export const STOCK_MOVEMENT_TYPE_LABELS: Record<string, string> = {
   BREAKAGE: "Quebra",
   ADJUSTMENT: "Ajuste",
   SALE: "Venda",
+  RECIPE_SALE: "Venda (receita)",
 }
 
 // How many units above minStock still count as "Baixo" (yellow) rather than

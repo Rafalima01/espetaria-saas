@@ -4,6 +4,9 @@ import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/layout/page-header"
+import { SectionTitle } from "@/components/layout/section-title"
+import { StockMovementTable } from "@/components/stock/stock-movement-table"
+import { centsToBRL } from "@/lib/money"
 import { getStockStatus } from "@/lib/stock/getStockStatus"
 import { InventoryTable } from "@/components/stock/inventory-table"
 import { StockStatusSummary } from "@/components/stock/stock-status-summary"
@@ -34,6 +37,21 @@ export default async function EstoquePage() {
   )
   const lastMovementByProduct = new Map(products.map((p, i) => [p.id, lastMovements[i]]))
 
+  const [lastEntries, recentMovements] = await Promise.all([
+    prisma.stockMovement.groupBy({ by: ["productId"], where: { type: "IN" }, _max: { createdAt: true } }),
+    prisma.stockMovement.findMany({
+      include: { product: { select: { name: true } }, user: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+  ])
+  const lastEntryByProduct = Object.fromEntries(
+    lastEntries.map((e) => [e.productId, e._max.createdAt])
+  )
+  const stockValue = products
+    .filter((p) => p.active)
+    .reduce((sum, p) => sum + p.stock * p.purchasePrice, 0)
+
   const counts = { NORMAL: 0, LOW: 0, CRITICAL: 0 }
   for (const p of products) {
     if (!p.active) continue
@@ -44,7 +62,7 @@ export default async function EstoquePage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Estoque"
-        description="Situação atual de cada produto. O cadastro fica em Produtos."
+        description={`Saldo, mínimo e custo de cada produto. Valor parado em estoque: ${centsToBRL(stockValue)}.`}
         actions={
           <>
             <Button
@@ -74,7 +92,11 @@ export default async function EstoquePage() {
         lastMovementByProduct={Object.fromEntries(lastMovementByProduct)}
         responsibleName={session?.user?.name ?? "Usuário"}
         fractionalSummaries={fractionalSummaries}
+        lastEntryByProduct={lastEntryByProduct}
       />
+
+      <SectionTitle title="Últimas movimentações" description="Entradas, saídas, perdas e vendas mais recentes" />
+      <StockMovementTable movements={recentMovements} />
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import type { Prisma } from "@/lib/generated/prisma/client"
 import type { CreateSaleInput } from "@/lib/validations/sale"
 import { getDosePricing } from "@/lib/bottles/computeDoseSaleItem"
 import { getRecipePricing } from "@/lib/recipes/computeRecipeSaleItem"
@@ -29,28 +30,40 @@ type DoseRowData = {
   note?: string
 }
 
-export async function completeSale(input: CreateSaleInput, userId: string) {
+/** Usado só pelo servidor (fechamento de comanda); nunca vem do cliente. */
+export type SaleOptions = {
+  // Preços combinados na hora do pedido, na mesma ordem dos itens da entrada.
+  prices?: { items: number[]; doseItems: number[]; recipeItems: number[] }
+  // Rodam dentro da mesma transação da venda: se falharem, nada é gravado.
+  before?: (tx: Prisma.TransactionClient) => Promise<void>
+  after?: (tx: Prisma.TransactionClient, saleId: string) => Promise<void>
+}
+
+export async function completeSale(input: CreateSaleInput, userId: string, options: SaleOptions = {}) {
   const paymentsTotal = input.payments.reduce((sum, p) => sum + p.amount, 0)
 
   return prisma.$transaction(async (tx) => {
+    await options.before?.(tx)
+
     // ---- product items ----
     const productIds = input.items.map((i) => i.productId)
     const products = await tx.product.findMany({ where: { id: { in: productIds } } })
     const productMap = new Map(products.map((p) => [p.id, p]))
 
     let subtotal = 0
-    const itemsData = input.items.map((item) => {
+    const itemsData = input.items.map((item, index) => {
       const product = productMap.get(item.productId)
       if (!product) throw new Error("PRODUCT_NOT_FOUND")
       if (product.stock < item.quantity) throw new InsufficientStockError(product.name)
 
-      const total = product.salePrice * item.quantity - item.discount + item.surcharge
+      const unitPrice = options.prices?.items[index] ?? product.salePrice
+      const total = unitPrice * item.quantity - item.discount + item.surcharge
       subtotal += total
 
       return {
         productId: product.id,
         quantity: item.quantity,
-        unitPrice: product.salePrice,
+        unitPrice,
         costPriceSnapshot: product.purchasePrice,
         discount: item.discount,
         surcharge: item.surcharge,
@@ -64,18 +77,19 @@ export async function completeSale(input: CreateSaleInput, userId: string) {
     // physical unit), since each unit may draw from a different bottle
     // instance once the currently-open one runs out.
     const doseRowsData: DoseRowData[] = []
-    for (const doseItem of input.doseItems) {
+    for (const [index, doseItem] of input.doseItems.entries()) {
       const pricing = await getDosePricing(tx, doseItem)
+      const unitPrice = options.prices?.doseItems[index] ?? pricing.unitPrice
       for (let i = 0; i < doseItem.quantity; i++) {
         const unitDiscount = i === 0 ? doseItem.discount : 0
-        const total = pricing.unitPrice - unitDiscount
+        const total = unitPrice - unitDiscount
         subtotal += total
         doseRowsData.push({
           productId: doseItem.productId,
           doseSizeId: doseItem.doseSizeId,
           mode: doseItem.mode,
           volumeMl: pricing.volumeMl,
-          unitPrice: pricing.unitPrice,
+          unitPrice,
           costPriceSnapshot: pricing.costPriceSnapshot,
           discount: unitDiscount,
           total,
@@ -94,16 +108,17 @@ export async function completeSale(input: CreateSaleInput, userId: string) {
       total: number
       note?: string
       cupProductId: string | null
-      ingredients: { productId: string; productType: "SIMPLE" | "FRACTIONAL"; volumeMl: number | null }[]
+      ingredients: { productId: string; productType: "SIMPLE" | "FRACTIONAL"; volumeMl: number | null; quantity: number }[]
     }[] = []
-    for (const recipeItem of input.recipeItems) {
+    for (const [index, recipeItem] of input.recipeItems.entries()) {
       const pricing = await getRecipePricing(tx, recipeItem.recipeId)
-      const total = pricing.unitPrice * recipeItem.quantity - recipeItem.discount
+      const unitPrice = options.prices?.recipeItems[index] ?? pricing.unitPrice
+      const total = unitPrice * recipeItem.quantity - recipeItem.discount
       subtotal += total
       recipeRowsData.push({
         recipeId: recipeItem.recipeId,
         quantity: recipeItem.quantity,
-        unitPrice: pricing.unitPrice,
+        unitPrice,
         costPriceSnapshot: pricing.costPriceSnapshot,
         discount: recipeItem.discount,
         total,
@@ -222,7 +237,7 @@ export async function completeSale(input: CreateSaleInput, userId: string) {
               movementType: "RECIPE_SALE",
             })
           } else {
-            await decrementSimpleStock(ing.productId, 1, "RECIPE_SALE")
+            await decrementSimpleStock(ing.productId, ing.quantity, "RECIPE_SALE")
           }
         }
         if (recipeRow.cupProductId) {
@@ -247,6 +262,9 @@ export async function completeSale(input: CreateSaleInput, userId: string) {
       })
     }
 
+    await options.after?.(tx, sale.id)
+
     return { ...sale, lowStockWarnings }
-  })
+    // Uma comanda grande faz muitas baixas: o limite padrão (5s) é curto.
+  }, { maxWait: 10_000, timeout: 20_000 })
 }

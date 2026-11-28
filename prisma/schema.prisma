@@ -114,6 +114,9 @@ model User {
   bottleInstances     BottleInstance[]
   bottleMovements     BottleMovement[]
   financialPayments   FinancialPayment[]
+  purchases           Purchase[]
+  openedOrders        TableOrder[]
+  orderItems          TableOrderItem[]
 }
 
 model PasswordResetToken {
@@ -157,6 +160,9 @@ model Product {
   doseSaleItems     DoseSaleItem[]
   recipeIngredients RecipeIngredient[]
   recipesAsCup      Recipe[]           @relation("RecipeCupProduct")
+  purchases         Purchase[]
+  menuEntries       MenuEntry[]
+  orderItems        TableOrderItem[]
 
   @@index([category])
   @@index([active])
@@ -199,6 +205,7 @@ model Sale {
   recipeSaleItems  RecipeSaleItem[]
   financialEntries FinancialEntry[]
   bottleMovements  BottleMovement[]
+  tableOrder       TableOrder?
 
   @@index([createdAt])
   @@index([status])
@@ -314,6 +321,8 @@ model Recipe {
 
   ingredients     RecipeIngredient[]
   recipeSaleItems RecipeSaleItem[]
+  menuEntries     MenuEntry[]
+  orderItems      TableOrderItem[]
 }
 
 model RecipeIngredient {
@@ -322,6 +331,7 @@ model RecipeIngredient {
   recipe    Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
   productId String
   product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity  Int     @default(1) // units consumed for SIMPLE ingredients
   volumeMl  Int? // ml consumed; only applicable/required (via zod) when the product is FRACTIONAL — SIMPLE ingredients (e.g. Gelo, Copo) always consume 1 unit
 
   @@index([recipeId])
@@ -446,4 +456,135 @@ model FinancialPayment {
   createdAt        DateTime       @default(now())
 
   @@index([financialEntryId])
+}
+
+// ---------------------------------------------------------------------------
+// Compras (registro tipo planilha: carne, carvão, insumos)
+// ---------------------------------------------------------------------------
+model Purchase {
+  id            String         @id @default(cuid())
+  date          DateTime
+  description   String
+  category      String
+  quantity      Float          @default(1)
+  unit          String         @default("un")
+  total         Int // cents
+  supplier      String?
+  paymentMethod PaymentMethod?
+  note          String?
+  productId     String?
+  product       Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  stockAdded    Int            @default(0) // units added to the linked product stock
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([date])
+  @@index([category])
+}
+
+// ---------------------------------------------------------------------------
+// Mesas e comandas
+// ---------------------------------------------------------------------------
+model DiningTable {
+  id        String   @id @default(cuid())
+  number    Int      @unique
+  label     String?
+  seats     Int?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  orders TableOrder[]
+}
+
+enum TableOrderStatus {
+  OPEN
+  BILL_REQUESTED
+  CLOSING
+  CLOSED
+  CANCELLED
+}
+
+model TableOrder {
+  id         String           @id @default(cuid())
+  tableId    String
+  table      DiningTable      @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  status     TableOrderStatus @default(OPEN)
+  people     Int?
+  openedById String
+  openedBy   User             @relation(fields: [openedById], references: [id], onDelete: Restrict)
+  saleId     String?          @unique
+  sale       Sale?            @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  openedAt   DateTime         @default(now())
+  closedAt   DateTime?
+
+  items TableOrderItem[]
+
+  @@index([tableId, status])
+}
+
+enum OrderItemKind {
+  PRODUCT
+  DOSE
+  RECIPE
+}
+
+model TableOrderItem {
+  id          String        @id @default(cuid())
+  orderId     String
+  order       TableOrder    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind        OrderItemKind
+  productId   String?
+  product     Product?      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  recipeId    String?
+  recipe      Recipe?       @relation(fields: [recipeId], references: [id], onDelete: Restrict)
+  doseSizeId  String?
+  doseMode    DoseSaleMode?
+  name        String // snapshot shown on the order
+  unitPrice   Int // cents when ordered; the sale recalculates on close
+  quantity    Int
+  note        String?
+  delivered   Boolean       @default(false)
+  cancelledAt DateTime?
+  createdById String
+  createdBy   User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  clientKey   String?       @unique // idempotency for orders queued offline
+  createdAt   DateTime      @default(now())
+
+  @@index([orderId])
+}
+
+// ---------------------------------------------------------------------------
+// Cardápio digital
+// ---------------------------------------------------------------------------
+model MenuSettings {
+  id         String   @id @default("default")
+  title      String   @default("JP Espeto Bar")
+  subtitle   String?  @default("Bom espeto, bons momentos!")
+  layout     String   @default("cards") // cards | lista | quadro
+  showPhotos Boolean  @default(true)
+  whatsapp   String?
+  footer     String?
+  published  Boolean  @default(true)
+  updatedAt  DateTime @updatedAt
+}
+
+model MenuEntry {
+  id          String   @id @default(cuid())
+  section     String
+  name        String
+  description String?
+  price       Int? // cents; null follows the linked product/recipe price
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  recipeId    String?
+  recipe      Recipe?  @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  position    Int      @default(0)
+  visible     Boolean  @default(true)
+  highlight   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([section, position])
 }

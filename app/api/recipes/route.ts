@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
           create: data.ingredients.map((i) => ({
             productId: i.productId,
             volumeMl: i.volumeMl,
+            quantity: i.quantity,
           })),
         },
       },

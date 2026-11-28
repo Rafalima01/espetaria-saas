@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 import { auth } from "@/auth"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Topbar } from "@/components/layout/topbar"
+import { OfflineSync } from "@/components/orders/offline-sync"
 import { getLowStockAlerts } from "@/lib/stock/getLowStockAlerts"
 import { getFixedCostAlerts } from "@/lib/financeiro/getFixedCostAlerts"
 
@@ -28,6 +29,7 @@ export default async function DashboardLayout({
           lowStockAlerts={lowStockAlerts}
           fixedCostAlerts={fixedCostAlerts}
         />
+        <OfflineSync />
         <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
       </div>
     </div>

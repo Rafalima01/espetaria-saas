@@ -78,7 +78,9 @@ export function CatalogSearch({
   onAddProduct,
   onAddDose,
   onAddRecipe,
+  autoFocus = true,
 }: {
+  autoFocus?: boolean
   products: ProductWithDoses[]
   recipes: RecipeWithCup[]
   onAddProduct: (product: Product) => void
@@ -191,7 +193,7 @@ export function CatalogSearch({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleSearchKeyDown}
-          autoFocus
+          autoFocus={autoFocus}
         />
         <kbd
           aria-hidden

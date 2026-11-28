@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 
 const TABS = [
   { title: "Despesas fixas", href: "/financeiro/despesas-fixas" },
+  { title: "Compras", href: "/financeiro/compras" },
   { title: "Fluxo de caixa", href: "/financeiro/fluxo-de-caixa" },
   { title: "Relatórios", href: "/financeiro/despesas-fixas/relatorios" },
 ]

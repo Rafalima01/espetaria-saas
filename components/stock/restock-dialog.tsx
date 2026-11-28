@@ -21,11 +21,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { brlToCents } from "@/lib/money"
+import { toSaoPauloDayKey } from "@/lib/dates"
 
 type ProductLite = { id: string; name: string; stock: number }
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10)
+  return toSaoPauloDayKey(new Date())
 }
 
 export function RestockDialog({
@@ -46,6 +48,7 @@ export function RestockDialog({
   const [quantityText, setQuantityText] = useState("")
   const [date, setDate] = useState(todayIso())
   const [note, setNote] = useState("")
+  const [costText, setCostText] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -54,6 +57,7 @@ export function RestockDialog({
       setQuantityText("")
       setDate(todayIso())
       setNote("")
+      setCostText("")
     }
   }, [open, initialProductId])
 
@@ -71,7 +75,13 @@ export function RestockDialog({
       const res = await fetch("/api/stock/restock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId, quantity, date, note }),
+        body: JSON.stringify({
+          productId,
+          quantity,
+          date,
+          note,
+          unitCost: brlToCents(costText) > 0 ? brlToCents(costText) : undefined,
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -137,6 +147,18 @@ export function RestockDialog({
                 onChange={(e) => setDate(e.target.value)}
               />
             </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="restock-cost">Custo por unidade (R$, opcional)</Label>
+            <Input
+              id="restock-cost"
+              inputMode="decimal"
+              placeholder="Deixe vazio para manter o custo atual"
+              className="h-10 rounded-xl bg-background"
+              value={costText}
+              onChange={(e) => setCostText(e.target.value)}
+            />
           </div>
 
           <div className="flex flex-col gap-2">

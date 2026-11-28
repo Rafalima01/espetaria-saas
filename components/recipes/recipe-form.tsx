@@ -17,24 +17,26 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { brlToCents } from "@/lib/money"
+import { brlToCents, centsToBRL } from "@/lib/money"
 import { cn } from "@/lib/utils"
 import type { Product, Recipe, RecipeIngredient } from "@/lib/generated/prisma/client"
 
 type IngredientRow = {
   productId: string
   volumeMl: string
+  quantity: string
 }
 
 const FIELD_INPUT = "h-10 rounded-xl bg-background"
 
 function toRows(ingredients?: RecipeIngredient[]): IngredientRow[] {
   if (!ingredients || ingredients.length === 0) {
-    return [{ productId: "", volumeMl: "" }]
+    return [{ productId: "", volumeMl: "", quantity: "1" }]
   }
   return ingredients.map((i) => ({
     productId: i.productId,
     volumeMl: i.volumeMl ? String(i.volumeMl) : "",
+    quantity: String(i.quantity),
   }))
 }
 
@@ -57,6 +59,15 @@ function Field({
   )
 }
 
+/** Mesmo cálculo usado na venda (lib/recipes/computeRecipeSaleItem.ts). */
+function ingredientCost(product: Product, row: IngredientRow) {
+  if (product.productType === "FRACTIONAL") {
+    const ml = Number(row.volumeMl) || 0
+    return product.volumeMl ? Math.round((product.purchasePrice / product.volumeMl) * ml) : 0
+  }
+  return product.purchasePrice * Math.max(1, Number.parseInt(row.quantity, 10) || 1)
+}
+
 export function RecipeForm({
   recipe,
   products,
@@ -69,6 +80,18 @@ export function RecipeForm({
   const [submitting, setSubmitting] = useState(false)
   const [rows, setRows] = useState<IngredientRow[]>(toRows(recipe?.ingredients))
   const productById = new Map(products.map((p) => [p.id, p]))
+
+  const [priceText, setPriceText] = useState(
+    recipe ? (recipe.salePrice / 100).toFixed(2).replace(".", ",") : ""
+  )
+  const [cupId, setCupId] = useState(recipe?.cupProductId ?? "")
+  const totalCost =
+    rows.reduce((sum, row) => {
+      const product = productById.get(row.productId)
+      return product ? sum + ingredientCost(product, row) : sum
+    }, 0) + (productById.get(cupId)?.purchasePrice ?? 0)
+  const priceCents = brlToCents(priceText)
+  const margin = priceCents > 0 ? Math.round(((priceCents - totalCost) / priceCents) * 100) : null
 
   function updateRow(idx: number, patch: Partial<IngredientRow>) {
     setRows((r) => r.map((row, i) => (i === idx ? { ...row, ...patch } : row)))
@@ -84,6 +107,7 @@ export function RecipeForm({
         .map((r) => ({
           productId: r.productId,
           volumeMl: r.volumeMl ? Number(r.volumeMl) : undefined,
+          quantity: Math.max(1, Number.parseInt(r.quantity, 10) || 1),
         }))
 
       const payload = {
@@ -134,6 +158,7 @@ export function RecipeForm({
               <Select
                 name="cupProductId"
                 defaultValue={recipe?.cupProductId ?? undefined}
+                onValueChange={(v) => setCupId((v as string | null) ?? "")}
                 items={Object.fromEntries(products.map((p) => [p.id, p.name]))}
               >
                 <SelectTrigger id="cupProductId" className="h-10 w-full rounded-xl">
@@ -154,7 +179,8 @@ export function RecipeForm({
                 name="salePrice"
                 inputMode="decimal"
                 className={FIELD_INPUT}
-                defaultValue={recipe ? (recipe.salePrice / 100).toFixed(2).replace(".", ",") : ""}
+                value={priceText}
+                onChange={(e) => setPriceText(e.target.value)}
                 placeholder="0,00"
                 required
               />
@@ -222,6 +248,29 @@ export function RecipeForm({
                     </div>
                   )}
 
+                  {selected && !isFractional && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs text-muted-foreground">Unidades</span>
+                      <Input
+                        type="number"
+                        min={1}
+                        aria-label={`Unidades do ingrediente ${idx + 1}`}
+                        value={row.quantity}
+                        onChange={(e) => updateRow(idx, { quantity: e.target.value })}
+                        className="h-10 w-24 rounded-xl bg-background"
+                      />
+                    </div>
+                  )}
+
+                  {selected && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs text-muted-foreground">Custo</span>
+                      <span className="flex h-10 items-center text-sm tabular-nums">
+                        {centsToBRL(ingredientCost(selected, row))}
+                      </span>
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     aria-label={`Remover ingrediente ${idx + 1}`}
@@ -237,7 +286,7 @@ export function RecipeForm({
               type="button"
               variant="outline"
               className="h-10 w-fit rounded-xl"
-              onClick={() => setRows((r) => [...r, { productId: "", volumeMl: "" }])}
+              onClick={() => setRows((r) => [...r, { productId: "", volumeMl: "", quantity: "1" }])}
             >
               <Plus className="size-4" />
               Adicionar ingrediente
@@ -247,6 +296,27 @@ export function RecipeForm({
       </div>
 
       <div className="flex flex-col gap-4 lg:sticky lg:top-0">
+        <Card className="surface-glow">
+          <CardHeader>
+            <CardTitle className="text-base">Custo deste item</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Custo por venda</span>
+              <span className="font-semibold tabular-nums">{centsToBRL(totalCost)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Lucro por venda</span>
+              <span className="font-semibold tabular-nums">{centsToBRL(priceCents - totalCost)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Margem</span>
+              <span className={margin !== null && margin < 0 ? "text-destructive" : "text-primary"}>
+                {margin === null ? "—" : `${margin}%`}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
         <Card>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center gap-2">

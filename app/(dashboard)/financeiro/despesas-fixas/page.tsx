@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/layout/page-header"
 import { SummaryCard } from "@/components/dashboard/summary-card"
 import { FinanceiroNav } from "@/components/financeiro/financeiro-nav"
 import { FixedCostTable } from "@/components/financeiro/fixed-cost-table"
+import { FixedCostList } from "@/components/financeiro/fixed-cost-list"
+import { SectionTitle } from "@/components/layout/section-title"
 import { ensureFixedCostEntries } from "@/lib/financeiro/ensureFixedCostEntries"
 import { FIXED_COST_DUE_SOON_DAYS } from "@/lib/constants"
 import { getMonthRange } from "@/lib/dates"
@@ -16,11 +18,14 @@ export const dynamic = "force-dynamic"
 export default async function DespesasFixasPage() {
   await ensureFixedCostEntries()
 
-  const entries = await prisma.financialEntry.findMany({
-    where: { type: "PAYABLE", competencia: { not: null } },
-    include: { fixedCost: true, payments: true },
-    orderBy: { dueDate: "desc" },
-  })
+  const [entries, fixedCosts] = await Promise.all([
+    prisma.financialEntry.findMany({
+      where: { type: "PAYABLE", competencia: { not: null } },
+      include: { fixedCost: true, payments: true },
+      orderBy: { dueDate: "desc" },
+    }),
+    prisma.fixedCost.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }] }),
+  ])
 
   const { start, end } = getMonthRange()
   const monthEntries = entries.filter((e) => e.dueDate >= start && e.dueDate < end)
@@ -41,7 +46,7 @@ export default async function DespesasFixasPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Financeiro"
-        description="Custos fixos, fluxo de caixa e relatórios"
+        description="Custos fixos, compras, fluxo de caixa e relatórios"
         actions={
           <Button
             className="h-10 rounded-xl px-4"
@@ -68,6 +73,20 @@ export default async function DespesasFixasPage() {
         <SummaryCard title="Custos vencidos" value={String(custosVencidos)} icon={AlertTriangle} />
       </div>
 
+      <SectionTitle title="Meus custos fixos" description="Frequência, valor, editar e excluir" />
+      <FixedCostList
+        costs={fixedCosts.map((c) => ({
+          id: c.id,
+          name: c.name,
+          category: c.category,
+          amount: c.amount,
+          recurrence: c.recurrence,
+          dueDay: c.dueDay,
+          active: c.active,
+        }))}
+      />
+
+      <SectionTitle title="Cobranças" description="Cada vencimento, para marcar como pago" />
       <FixedCostTable
         entries={entries.map((e) => ({
           id: e.id,

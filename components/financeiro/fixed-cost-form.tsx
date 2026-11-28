@@ -164,24 +164,35 @@ export function FixedCostForm({
             <CardDescription>As cobranças de cada período são geradas automaticamente</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
-            <Field label="Recorrência" htmlFor="recurrence">
-              <Select
-                value={recurrence}
-                onValueChange={(v) => v && setRecurrence(v)}
-                items={FIXED_COST_RECURRENCE_LABELS}
-              >
-                <SelectTrigger id="recurrence" className="h-10 w-full rounded-xl">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(FIXED_COST_RECURRENCE_LABELS).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+            <div className="flex flex-col gap-2 sm:col-span-2">
+              <Label id="recurrence-label">De quanto em quanto tempo se repete</Label>
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="recurrence-label">
+                {["WEEKLY", "MONTHLY", "BIWEEKLY", "BIMONTHLY", "QUARTERLY", "SEMIANNUAL", "ANNUAL"].map(
+                  (value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={recurrence === value}
+                      onClick={() => setRecurrence(value as typeof recurrence)}
+                      className={cn(
+                        "rounded-full px-4 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        recurrence === value
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-secondary text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {FIXED_COST_RECURRENCE_LABELS[value]}
+                    </button>
+                  )
+                )}
+              </div>
+              {isEdit && (
+                <p className="text-xs text-muted-foreground">
+                  Mudar a frequência ou o dia refaz só as cobranças futuras ainda não pagas.
+                </p>
+              )}
+            </div>
 
             {isMonthFamily && (
               <Field label="Dia de vencimento" htmlFor="dueDay">

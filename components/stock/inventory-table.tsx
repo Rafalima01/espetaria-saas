@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { History, PackagePlus, Search } from "lucide-react"
+import { History, PackagePlus, Search, TrendingDown } from "lucide-react"
 import {
   Table,
   TableBody,
@@ -26,6 +26,7 @@ import { RestockDialog } from "@/components/stock/restock-dialog"
 import { STOCK_MOVEMENT_TYPE_LABELS, PRODUCT_TYPE_LABELS } from "@/lib/constants"
 import { getStockStatus } from "@/lib/stock/getStockStatus"
 import { cn } from "@/lib/utils"
+import { centsToBRL } from "@/lib/money"
 import type { FractionalStockSummary } from "@/lib/bottles/getFractionalStockSummary"
 import type { Product } from "@/lib/generated/prisma/client"
 
@@ -51,11 +52,13 @@ export function InventoryTable({
   lastMovementByProduct,
   responsibleName,
   fractionalSummaries = {},
+  lastEntryByProduct = {},
 }: {
   products: Product[]
   lastMovementByProduct: Record<string, MovementLite>
   responsibleName: string
   fractionalSummaries?: Record<string, FractionalStockSummary>
+  lastEntryByProduct?: Record<string, Date | null>
 }) {
   const [restockProductId, setRestockProductId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
@@ -193,7 +196,9 @@ export function InventoryTable({
                   <TableHead className="text-right">Estoque atual</TableHead>
                   <TableHead className="text-right">Mínimo</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Custo unit.</TableHead>
                   <TableHead className="text-right">Doses restantes</TableHead>
+                  <TableHead>Última entrada</TableHead>
                   <TableHead>Última movimentação</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
@@ -234,8 +239,14 @@ export function InventoryTable({
                       <TableCell>
                         <StockStatusBadge stock={product.stock} minStock={product.minStock} />
                       </TableCell>
+                      <TableCell className="text-right tabular-nums">{centsToBRL(product.purchasePrice)}</TableCell>
                       <TableCell className="text-right text-muted-foreground tabular-nums">
                         {fractional ? (fractional.dosesRemaining ?? "—") : "—"}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {lastEntryByProduct[product.id]
+                          ? new Date(lastEntryByProduct[product.id]!).toLocaleDateString("pt-BR")
+                          : "—"}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {lastMovement
@@ -257,12 +268,22 @@ export function InventoryTable({
                             <History className="size-4" />
                           </Button>
                           <Button
+                            render={<Link href={`/estoque/nova-movimentacao?produto=${product.id}&tipo=LOSS`} />}
+                            nativeButton={false}
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Registrar perda de ${product.name}`}
+                            title="Registrar perda"
+                          >
+                            <TrendingDown className="size-4" />
+                          </Button>
+                          <Button
                             size="sm"
                             className="h-8 rounded-lg px-3"
                             onClick={() => setRestockProductId(product.id)}
                           >
                             <PackagePlus className="size-3.5" />
-                            Reabastecer
+                            Entrada
                           </Button>
                         </div>
                       </TableCell>

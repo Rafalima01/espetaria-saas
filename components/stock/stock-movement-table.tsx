@@ -25,6 +25,7 @@ type MovementRow = {
 const TYPE_STYLE: Record<string, string> = {
   IN: "bg-success/15 text-success",
   SALE: "bg-secondary text-secondary-foreground",
+  RECIPE_SALE: "bg-secondary text-secondary-foreground",
   OUT: "bg-destructive/15 text-destructive",
   LOSS: "bg-destructive/15 text-destructive",
   BREAKAGE: "bg-destructive/15 text-destructive",

@@ -10,6 +10,8 @@ import {
   HandCoins,
   UserCog,
   Landmark,
+  Armchair,
+  BookOpen,
 } from "lucide-react"
 
 export type NavItem = {
@@ -32,6 +34,13 @@ export const NAV_ITEMS: NavItem[] = [
     title: "PDV",
     href: "/pdv",
     icon: ShoppingCart,
+    roles: ["ADMIN", "MANAGER", "CASHIER", "WAITER"],
+    group: "Operação",
+  },
+  {
+    title: "Mesas",
+    href: "/mesas",
+    icon: Armchair,
     roles: ["ADMIN", "MANAGER", "CASHIER", "WAITER"],
     group: "Operação",
   },
@@ -71,9 +80,16 @@ export const NAV_ITEMS: NavItem[] = [
     group: "Catálogo",
   },
   {
-    title: "Receitas",
+    title: "Ficha técnica",
     href: "/receitas",
     icon: Martini,
+    roles: ["ADMIN", "MANAGER"],
+    group: "Catálogo",
+  },
+  {
+    title: "Cardápio digital",
+    href: "/cardapio-digital",
+    icon: BookOpen,
     roles: ["ADMIN", "MANAGER"],
     group: "Catálogo",
   },

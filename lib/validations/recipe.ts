@@ -5,6 +5,8 @@ export const recipeIngredientSchema = z.object({
   // Only meaningful for FRACTIONAL products (ml consumed); SIMPLE ingredients
   // (e.g. Gelo) always consume 1 whole unit and don't need a volume.
   volumeMl: z.number().int().min(1).optional(),
+  // Unidades consumidas de um ingrediente simples (ex.: 2 fatias de queijo).
+  quantity: z.number().int().min(1).max(1000).default(1),
 })
 
 export const recipeSchema = z.object({

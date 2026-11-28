@@ -40,9 +40,10 @@ const ALL_ROLES = ["ADMIN", "MANAGER", "CASHIER", "WAITER"]
 const ACTIONS: Command[] = [
   { id: "a-venda", label: "Nova venda", group: "Ações", icon: Plus, href: "/pdv", roles: ALL_ROLES, keywords: "pdv caixa vender" },
   { id: "a-produto", label: "Novo produto", group: "Ações", icon: PackagePlus, href: "/produtos/novo", roles: ["ADMIN", "MANAGER"], keywords: "cadastrar item" },
-  { id: "a-receita", label: "Nova receita", group: "Ações", icon: Plus, href: "/receitas/novo", roles: ["ADMIN", "MANAGER"], keywords: "copão drink" },
+  { id: "a-receita", label: "Nova ficha técnica (receita)", group: "Ações", icon: Plus, href: "/receitas/novo", roles: ["ADMIN", "MANAGER"], keywords: "copão drink" },
   { id: "a-cliente", label: "Novo cliente do fiado", group: "Ações", icon: UserPlus, href: "/fiado/clientes/novo", roles: ["ADMIN", "MANAGER", "CASHIER"], keywords: "cadastrar fiado" },
   { id: "a-custo", label: "Novo custo fixo", group: "Ações", icon: Plus, href: "/financeiro/despesas-fixas/novo", roles: ["ADMIN", "MANAGER"], keywords: "despesa aluguel energia" },
+  { id: "a-compra", label: "Registrar compra", group: "Ações", icon: ClipboardList, href: "/financeiro/compras", roles: ["ADMIN", "MANAGER"], keywords: "carne carvão insumos gasto planilha" },
   { id: "a-perda", label: "Registrar perda, quebra ou ajuste", group: "Ações", icon: ClipboardList, href: "/estoque/nova-movimentacao", roles: ["ADMIN", "MANAGER"], keywords: "estoque desperdício" },
   { id: "a-usuario", label: "Novo usuário", group: "Ações", icon: UserPlus, href: "/configuracoes/usuarios/novo", roles: ["ADMIN"], keywords: "equipe acesso" },
   { id: "a-simulador", label: "Simulador de lucro", group: "Ações", icon: Calculator, href: "/doses/simulador", roles: ["ADMIN", "MANAGER"], keywords: "doses garrafa margem" },
