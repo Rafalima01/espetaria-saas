@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
 
 export default function FinanceiroPage() {
-  redirect("/financeiro/despesas-fixas")
+  redirect("/financeiro/fechamento")
 }

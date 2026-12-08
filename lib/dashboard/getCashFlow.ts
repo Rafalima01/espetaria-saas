@@ -16,7 +16,7 @@ export async function getCashFlow() {
   const [sales, fiadoReceipts, fixedCostPayments, purchases] = await Promise.all([
     prisma.sale.findMany({
       where: { status: "COMPLETED", createdAt: { gte: start, lt: end } },
-      select: { id: true, total: true, createdAt: true },
+      select: { id: true, total: true, createdAt: true, payments: { select: { method: true, amount: true } } },
     }),
     prisma.financialPayment.findMany({
       where: { createdAt: { gte: start, lt: end }, financialEntry: { type: "RECEIVABLE" } },
@@ -30,13 +30,20 @@ export async function getCashFlow() {
   ])
 
   const entriesIn: CashFlowEntry[] = [
-    ...sales.map((s) => ({
-      id: s.id,
-      date: s.createdAt,
-      description: `Venda #${s.id.slice(-6).toUpperCase()}`,
-      amount: s.total,
-      direction: "IN" as const,
-    })),
+    // A parte vendida no fiado ainda não é dinheiro: ela entra só quando o
+    // cliente paga (fiadoReceipts), senão seria contada duas vezes.
+    ...sales.flatMap((s) => {
+      const fiado = s.payments.reduce((sum, p) => (p.method === "FIADO" ? sum + p.amount : sum), 0)
+      const amount = s.total - fiado
+      if (amount <= 0) return []
+      return [{
+        id: s.id,
+        date: s.createdAt,
+        description: `Venda #${s.id.slice(-6).toUpperCase()}${fiado > 0 ? " (parte paga na hora)" : ""}`,
+        amount,
+        direction: "IN" as const,
+      }]
+    }),
     ...fiadoReceipts.map((p) => ({
       id: p.id,
       date: p.createdAt,

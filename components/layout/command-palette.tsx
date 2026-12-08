@@ -48,6 +48,7 @@ const ACTIONS: Command[] = [
   { id: "a-usuario", label: "Novo usuário", group: "Ações", icon: UserPlus, href: "/configuracoes/usuarios/novo", roles: ["ADMIN"], keywords: "equipe acesso" },
   { id: "a-simulador", label: "Simulador de lucro", group: "Ações", icon: Calculator, href: "/doses/simulador", roles: ["ADMIN", "MANAGER"], keywords: "doses garrafa margem" },
   { id: "a-relatorio", label: "Relatórios do fiado", group: "Ações", icon: FileText, href: "/fiado/relatorios", roles: ["ADMIN", "MANAGER", "CASHIER"], keywords: "exportar excel pdf" },
+  { id: "a-fechamento", label: "Fechamento da semana e do mês", group: "Ações", icon: FileText, href: "/financeiro/fechamento", roles: ["ADMIN", "MANAGER"], keywords: "relatório melhor dia semana mês ano resumo lucro" },
   { id: "a-fluxo", label: "Fluxo de caixa", group: "Ações", icon: FileText, href: "/financeiro/fluxo-de-caixa", roles: ["ADMIN", "MANAGER"], keywords: "entradas saídas saldo" },
   { id: "a-mov", label: "Movimentações de estoque", group: "Ações", icon: ClipboardList, href: "/estoque/movimentacoes", roles: ["ADMIN", "MANAGER"], keywords: "histórico" },
 ]

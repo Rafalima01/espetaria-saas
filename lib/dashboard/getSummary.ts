@@ -11,17 +11,24 @@ async function salesAggregate(start: Date, end: Date) {
   })
 }
 
+/** Lucro bruto: o que foi vendido menos o custo de produtos, doses e fichas técnicas. */
 async function profitForRange(start: Date, end: Date) {
-  const items = await prisma.saleItem.findMany({
-    where: {
-      sale: { status: "COMPLETED", createdAt: { gte: start, lt: end } },
-    },
-    select: { unitPrice: true, costPriceSnapshot: true, quantity: true, discount: true },
-  })
-  return items.reduce(
-    (sum, i) => sum + (i.unitPrice - i.costPriceSnapshot) * i.quantity - i.discount,
-    0
-  )
+  const sale = { status: "COMPLETED" as const, createdAt: { gte: start, lt: end } }
+  const where = { cancelledAt: null, sale }
+
+  const [revenue, items, doses, recipes] = await Promise.all([
+    // O total da venda já considera descontos e acréscimos da conta.
+    prisma.sale.aggregate({ where: sale, _sum: { total: true } }),
+    prisma.saleItem.findMany({ where, select: { costPriceSnapshot: true, quantity: true } }),
+    prisma.doseSaleItem.findMany({ where, select: { costPriceSnapshot: true } }),
+    prisma.recipeSaleItem.findMany({ where, select: { costPriceSnapshot: true, quantity: true } }),
+  ])
+
+  const cost =
+    [...items, ...recipes].reduce((sum, i) => sum + i.costPriceSnapshot * i.quantity, 0) +
+    doses.reduce((sum, d) => sum + d.costPriceSnapshot, 0)
+
+  return (revenue._sum.total ?? 0) - cost
 }
 
 async function fixedCostsForMonth(start: Date, end: Date) {
@@ -68,7 +75,12 @@ export async function getDashboardSummary() {
     // Fiado receipts collected in cash also count toward the till, even though
     // they're recorded as FinancialPayment rows, not Sale Payment rows.
     prisma.financialPayment.aggregate({
-      where: { method: "CASH", createdAt: { gte: today.start, lt: today.end } },
+      // Só recebimentos: conta paga em dinheiro não aumenta o caixa.
+      where: {
+        method: "CASH",
+        createdAt: { gte: today.start, lt: today.end },
+        financialEntry: { type: "RECEIVABLE" },
+      },
       _sum: { amount: true },
     }),
     prisma.sale.count({
